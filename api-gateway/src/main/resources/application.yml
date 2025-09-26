@@ -1,0 +1,60 @@
+server:
+  port: 8080
+
+spring:
+  # 關鍵設定：告訴 Spring Boot 從 Consul 讀取配置
+  config:
+    import: "optional:consul:"
+  
+  application:
+    name: api-gateway
+  
+  cloud:
+    consul:
+      host: localhost
+      port: 8501
+      config:
+        format: YAML
+        data-key: data
+        profile-separator: '-'
+        fail-fast: false
+      discovery:
+        health-check-path: /actuator/health
+        health-check-interval: 15s
+        health-check-critical-timeout: 1m
+        instance-id: ${spring.application.name}:${server.port}
+        prefer-ip-address: true
+    tracing:
+      zipkin:
+        endpoint: http://localhost:9411/api/v2/spans
+      sampling:
+        probability: 1.0
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      routes:
+        - id: product-service
+          uri: lb://product-service
+          predicates:
+            - Path=/api/products/**
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/api/orders/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# Logging
+logging:
+  level:
+    com.example.api_gateway: DEBUG
+    org.springframework.cloud.gateway: DEBUG
+    io.micrometer.tracing: DEBUG

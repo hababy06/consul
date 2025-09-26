@@ -1,0 +1,73 @@
+server:
+  port: 8082
+
+spring:
+  # 關鍵設定：告訴 Spring Boot 從 Consul 讀取配置
+  config:
+    import: "optional:consul:"
+  
+  application:
+    name: order-service
+  
+  cloud:
+    consul:
+      host: localhost
+      port: 8501
+      config:
+        format: YAML
+        data-key: data
+        profile-separator: '-'
+        fail-fast: false
+      discovery:
+        health-check-path: /actuator/health
+        health-check-interval: 15s
+        health-check-critical-timeout: 1m
+        instance-id: ${spring.application.name}:${server.port}
+        prefer-ip-address: true
+    tracing:
+      zipkin:
+        endpoint: http://localhost:9411/api/v2/spans
+      sampling:
+        probability: 1.0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# Feign Configuration
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 5000
+        readTimeout: 10000
+
+# Resilience4j Configuration
+resilience4j:
+  circuitbreaker:
+    instances:
+      productService:
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+  retry:
+    instances:
+      productService:
+        max-attempts: 3
+        wait-duration: 1s
+  timelimiter:
+    instances:
+      productService:
+        timeout-duration: 3s
+
+# Logging
+logging:
+  level:
+    com.example.order_service: DEBUG
+    io.micrometer.tracing: DEBUG

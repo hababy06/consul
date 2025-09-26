@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  consul:
+    image: consul:1.15
+    container_name: consul-practice
+    ports:
+      - "8501:8500"
+      - "8601:8600/udp"
+    command: >
+      consul agent
+      -server
+      -bootstrap-expect=1
+      -ui
+      -bind=0.0.0.0
+      -client=0.0.0.0
+      -retry-join=consul
+      -data-dir=/consul/data
+    volumes:
+      - consul-data:/consul/data
+    networks:
+      - microservices-network
+
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: zipkin-server
+    ports:
+      - "9411:9411"
+    networks:
+      - microservices-network
+
+volumes:
+  consul-data:
+
+networks:
+  microservices-network:
+    driver: bridge
