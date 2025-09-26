@@ -32,35 +32,34 @@ public class OrderController {
     @GetMapping("/{id}")
     @CircuitBreaker(name = "productService", fallbackMethod = "getOrderFallback")
     @Retry(name = "productService")
-    public CompletableFuture<OrderWithProduct> getOrder(@PathVariable Long id) {
+    public OrderWithProduct getOrder(@PathVariable Long id) { // 1. 返回值改為 OrderWithProduct
         logger.info("Getting order with id: {}", id);
-        
-        return CompletableFuture.supplyAsync(() -> {
-            Order order = orders.get(id);
-            if (order == null) {
-                throw new RuntimeException("Order not found with id: " + id);
-            }
-            
-            // 通過 Feign 調用 product-service
-            Product product = productFeignClient.getProduct(order.getProductId());
-            
-            return new OrderWithProduct(order, product);
-        });
+
+        Order order = orders.get(id);
+        if (order == null) {
+            throw new RuntimeException("Order not found with id: " + id);
+        }
+
+        // 2. 直接在當前執行緒中，通過 Feign 調用 product-service
+        Product product = productFeignClient.getProduct(order.getProductId());
+
+        return new OrderWithProduct(order, product);
     }
 
-    public CompletableFuture<OrderWithProduct> getOrderFallback(Long id, Exception ex) {
+    // Fallback 方法也需要修改返回值
+    public OrderWithProduct getOrderFallback(Long id, Exception ex) { // 3. Fallback 方法返回值也要改
         logger.warn("Fallback method called for order id: {}, error: {}", id, ex.getMessage());
-        
+
         Order order = orders.get(id);
         if (order == null) {
             order = new Order(id, 0L, 0, "UNKNOWN");
         }
-        
+
         Product fallbackProduct = new Product(
-            order.getProductId(), "Product unavailable", 0.0, "Unknown"
+                order.getProductId(), "Product unavailable", 0.0, "Unknown"
         );
-        
-        return CompletableFuture.completedFuture(new OrderWithProduct(order, fallbackProduct));
+
+        return new OrderWithProduct(order, fallbackProduct);
     }
 
     @GetMapping
